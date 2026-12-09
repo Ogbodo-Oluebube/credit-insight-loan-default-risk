@@ -1,110 +1,333 @@
-# Loan Eligibility and Credit Risk Prediction
+# Credit Insight - Loan Default Risk Explorer
 
-A machine learning system that predicts whether a loan applicant is likely to default on repayment, with a web app where anyone can enter applicant details and get an instant risk assessment.
+Credit Insight is a machine learning project I built to explore how applicant information can be used to estimate the likelihood of loan repayment difficulties.
 
-Built as my capstone project for the **Tech4Youth Advanced ICT Skills Training Programme** (ML/AI Engineering Track) at the Roar Hub, University of Nigeria, Nsukka.
+It combines an XGBoost classification model, a FastAPI backend and a Streamlit dashboard. Users can explore sample applicant profiles, review their financial information, generate predictions and compare the model's estimated risk across profiles.
 
-**Live demo:** TODO (Streamlit link) | **API:** TODO (Vercel link)
+I developed this project as my capstone for the **Tech4Youth Advanced ICT Skills Training Programme (ML/AI Engineering Track)** at Roar Hub, University of Nigeria, Nsukka.
 
----
+## The problem
 
-## Why I built this
+Loan default prediction involves more than identifying applicants who might experience repayment difficulties. It also involves understanding the errors a model can make.
 
-Lenders lose money when they approve loans that don't get repaid, and good applicants get turned away when lenders play it too safe. Both mistakes are costly. I wanted to see how well a model trained on past applications can separate the two, and, just as important, to understand what it gets wrong and why.
+Missing applicants who experience payment difficulties can create losses for lenders. Incorrectly flagging applicants who would have repaid can also lead to unfair outcomes.
 
-## The data
+I built this project to explore that classification problem, work with an imbalanced dataset, evaluate different modelling approaches and turn a trained model into an application people can interact with.
 
-I used the **Home Credit Default Risk** dataset from Kaggle, specifically `application_train.csv`:
+## What Credit Insight does
 
-- About 307,000 loan applicants and 120+ features (income, loan amount, age, employment, family status and more)
-- A `TARGET` column: `1` means the client had payment difficulties, `0` means they didn't
-- Heavily imbalanced: only about 8% of applicants are defaulters
-- Real-world messiness: missing values, categorical columns and a few oddities (for example, `DAYS_EMPLOYED` uses 365243 as a placeholder)
+The dashboard provides a simple way to explore the model and its predictions.
 
-Source: https://www.kaggle.com/c/home-credit-default-risk
+- **Applicant profiles:** Select from three sample applicant profiles with different predicted risk levels.
+- **Applicant overview:** Review details such as age, employment, education, family status and occupation.
+- **Financial snapshot:** Examine income, credit amount, annuity and goods price.
+- **Risk prediction:** Generate an estimated probability of payment difficulty for the selected applicant.
+- **Model performance:** Review evaluation metrics from the held-out test dataset.
+- **Profile comparison:** Compare the predicted probabilities of the demonstration applicants.
 
-The data is not included in this repo. To reproduce my work, download `application_train.csv` from the link above and place it in `data/raw/`.
+The current version uses predefined sample profiles rather than accepting arbitrary applicant information. This keeps the application focused on exploring the trained model and its predictions.
 
-## My approach
+## Dataset
 
-1. **Exploratory data analysis:** looked at the class imbalance, missing values and the main drivers of default.
-2. **Cleaning:** handled missing values, fixed the `DAYS_EMPLOYED` placeholder and encoded categorical features.
-3. **Feature engineering:** created ratios such as credit-to-income, annuity-to-income and credit-to-goods-price, plus age in years.
-4. **Splitting:** stratified train, validation and test sets, so the 8% default rate is preserved in each. All fitting (imputation, scaling, encoding) was done on training data only to avoid leakage.
-5. **Modelling:** compared Logistic Regression, Decision Tree and Random Forest, using class weighting to deal with the imbalance.
-6. **Evaluation:** accuracy, precision, recall, F1-score, ROC-AUC and confusion matrix, all reported on the held-out test set.
-7. **Deployment:** a FastAPI backend serves the model and a Streamlit app provides the interface.
+The project uses the **Home Credit Default Risk** dataset from Kaggle, specifically `application_train.csv`.
 
-## Results
+[View the Home Credit Default Risk dataset on Kaggle](https://www.kaggle.com/competitions/home-credit-default-risk)
 
-TODO: fill in after running the models on the test set.
+The training dataset contains:
 
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---|---|---|
-| Logistic Regression | | | | | |
-| Decision Tree | | | | | |
-| Random Forest | | | | | |
+- 307,511 applicant records.
+- 122 columns, including the applicant identifier and target.
+- 120 input features used by the final model.
+- A binary target named `TARGET`.
 
-**Why not just accuracy?** With only 8% defaulters, a model that predicts "no default" for everyone is about 92% accurate and completely useless. So I focus on recall, F1 and ROC-AUC for the defaulter class.
+The target is defined as follows:
 
-**Key findings:** TODO (best model, top features, what the false positives and false negatives cost a lender)
+| Target | Meaning |
+|---|---|
+| `0` | No payment difficulties recorded |
+| `1` | Payment difficulties recorded |
+
+One of the main challenges is class imbalance. Approximately 8.07% of the records belong to the positive class, while 91.93% belong to the negative class.
+
+This matters because a model can achieve high accuracy simply by predicting the majority class most of the time. Accuracy alone would therefore give an incomplete picture of its performance.
+
+The raw dataset is not included in this repository. To reproduce the notebook work, download `application_train.csv` from Kaggle and place it in:
+
+```text
+data/raw/application_train.csv
+```
+
+## Data preparation
+
+The project involved exploring the dataset, preparing the input features, training classification models and evaluating their performance.
+
+The preparation process covered:
+
+- Inspecting the dataset structure and target distribution.
+- Examining missing values across numerical and categorical features.
+- Separating the target and applicant identifier from the model inputs.
+- Imputing missing numerical values using the median.
+- Imputing missing categorical values using the most frequent value.
+- Encoding categorical variables with one-hot encoding.
+- Combining preprocessing and classification into a single scikit-learn pipeline.
+
+Keeping preprocessing inside the pipeline ensures that the same transformations are applied when the saved model receives applicant records. It also helps prevent information from the validation or test data from leaking into preprocessing during training.
+
+The final model uses 120 input features. The applicant identifier (`SK_ID_CURR`) and target (`TARGET`) are excluded from the model inputs.
+
+## Model development
+
+I explored several classification approaches during development, including Logistic Regression, Decision Tree and Random Forest models.
+
+For the application, I selected an **XGBoost classifier** and saved it together with its preprocessing pipeline.
+
+The final pipeline uses:
+
+- Median imputation for numerical features.
+- Most-frequent-value imputation for categorical features.
+- One-hot encoding for categorical variables.
+- XGBoost for binary classification.
+
+The dataset was divided into training, validation and test sets using stratified sampling:
+
+| Dataset split | Share | Records |
+|---|---:|---:|
+| Training | 70% | 215,257 |
+| Validation | 15% | 46,127 |
+| Test | 15% | 46,127 |
+
+Stratification preserves the approximate class distribution across the three splits.
+
+The validation set was used to select the classification threshold. A threshold of **0.15** gave the highest F1-score among the thresholds evaluated.
+
+The application uses this threshold to convert a predicted probability into a binary classification. It is a modelling choice, not a universal lending standard.
+
+## Model evaluation
+
+The final model was evaluated on the held-out test set.
+
+| Metric | Test result |
+|---|---:|
+| Precision | 24.88% |
+| Recall | 41.97% |
+| F1-score | 31.24% |
+| ROC-AUC | 0.7601 |
+| PR-AUC | 0.2471 |
+
+### Understanding the results
+
+- **Precision:** Of the applicants flagged by the model, approximately 24.88% belonged to the positive class.
+- **Recall:** The model identified approximately 41.97% of the applicants who belonged to the positive class.
+- **F1-score:** The balance between precision and recall was 31.24%.
+- **ROC-AUC:** The model achieved 0.7601, indicating its ability to distinguish between the two classes across different thresholds.
+- **PR-AUC:** The precision-recall area was 0.2471, providing another view of performance that is particularly useful with an imbalanced target.
+
+These results show that the model identifies some applicants with payment difficulties, but its predictions are far from perfect. Its precision and recall leave room for improvement.
+
+I chose to report these metrics rather than rely on accuracy alone because missing positive cases and incorrectly flagging negative cases are both important errors in this problem.
+
+## Application architecture
+
+The project has two main application components.
+
+### FastAPI backend
+
+The backend loads the saved model, model metadata and sample applicant profiles.
+
+It exposes endpoints for retrieving applicant information, inspecting model details, comparing profiles and generating predictions.
+
+### Streamlit frontend
+
+The frontend communicates with the backend and presents the information in an interactive dashboard.
+
+Users can select an applicant, inspect their details, request a prediction and compare the demonstration profiles.
+
+The saved model and preprocessing pipeline are loaded by the backend rather than retrained whenever a prediction is requested.
+
+### API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/` | API welcome message and status |
+| GET | `/health` | Check whether the API is running |
+| GET | `/profiles` | Retrieve sample applicant profiles |
+| GET | `/model-info` | Retrieve model information and test metrics |
+| GET | `/profile-comparison` | Compare predicted probabilities |
+| POST | `/predict` | Generate a prediction for a selected profile |
+
+The prediction endpoint accepts a profile identifier:
+
+```json
+{
+  "profile_id": 1
+}
+```
+
+Interactive API documentation is available at `/docs` when the backend is running locally.
+
+## Running the project locally
+
+### Requirements
+
+- Python 3.14.3 (the version used during development).
+- pip.
+- Git.
+
+### 1. Clone the repository
+
+After creating the GitHub repository, use its clone URL:
+
+```powershell
+git clone https://github.com/Ogbodo-Oluebube/credit-insight-loan-default-risk.git
+
+cd credit-insight-loan-default-risk
+```
+
+### 2. Create and activate a virtual environment
+
+Run these commands from the project root:
+
+```powershell
+python -m venv .venv
+
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install the backend dependencies
+
+```powershell
+pip install -r backend/requirements.txt
+```
+
+### 4. Install the frontend dependencies
+
+```powershell
+pip install -r frontend/requirements.txt
+```
+
+### 5. Configure the frontend
+
+Create your local environment file from the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+The default configuration connects to the local backend:
+
+```text
+API_URL=http://127.0.0.1:8000
+```
+
+The `.env` file is excluded from version control. When deploying, configure `API_URL` through the hosting provider's environment settings instead.
+
+### 6. Start the backend
+
+From the project root, run:
+
+```powershell
+uvicorn backend.api.index:app --reload --port 8000
+```
+
+The API will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+Interactive API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 7. Start the frontend
+
+Open a second PowerShell terminal, navigate to the project root, activate the same virtual environment and run:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+
+streamlit run .\frontend\app.py
+```
+
+The Streamlit application will open in your browser.
+
+By default, the frontend connects to `http://127.0.0.1:8000`. To use another backend address, update `API_URL` in your local `.env` file.
+
+The saved model and metadata are included in the repository, so you do not need to retrain the model to run the application.
 
 ## Project structure
 
-```
-loan-credit-risk-prediction/
-├── data/               # raw and processed data (not committed)
-├── notebooks/          # EDA, preprocessing, modelling and evaluation
-├── src/                # reusable code moved out of the notebooks
-├── models/             # saved model
-├── backend/            # FastAPI prediction API (Vercel)
-├── frontend/           # Streamlit app
-├── reports/figures/    # charts used in the report
+```text
+credit-insight-loan-default-risk/
+│
+├── backend/
+│   ├── api/
+│   │   └── index.py
+│   ├── sample_profiles.json
+│   └── requirements.txt
+│
+├── frontend/
+│   ├── app.py
+│   └── requirements.txt
+│
+├── models/
+│   ├── model_metadata.json
+│   └── xgb_loan_default_pipeline.joblib
+│
+├── notebooks/
+│   ├── loan_EDA.ipynb
+│   ├── loan_preprocessing_features.ipynb
+│   ├── loan_baseline_model.ipynb
+│   ├── model_training.ipynb
+│   ├── random_forest_model.ipynb
+│   └── final_model_evaluation.ipynb
+│
+├── data/
+│   └── raw/
+│       └── application_train.csv
+│
+├── .env.example
+├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
 
-## Run it yourself
+The raw dataset and virtual environment are excluded from version control. The trained model, model metadata and demonstration profiles are included so the application can run without repeating the training process.
 
-```bash
-git clone https://github.com/<your-username>/loan-credit-risk-prediction.git
-cd loan-credit-risk-prediction
+## Limitations and responsible use
 
-python -m venv .venv
-.venv\Scripts\activate          # Mac/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
+There are important limitations to keep in mind when interpreting the results:
 
-Download the dataset into `data/raw/`, then run the notebooks in order:
+- The dataset contains historical applicant information. A model trained on historical records can reproduce patterns and biases present in those records.
+- The current model uses application data only. It does not incorporate the additional credit-history tables available in the Home Credit competition dataset.
+- The model's probability is an estimate, not a guarantee that an applicant will or will not experience payment difficulties.
+- The selected 15% threshold affects the balance between false positives and false negatives. A different application may require a different threshold.
+- The test metrics show that the model still makes a substantial number of incorrect predictions.
+- The sample profiles are for demonstration and do not establish how the model would perform on new applicants in a live lending environment.
 
-1. `01_eda.ipynb`
-2. `02_preprocessing_features.ipynb`
-3. `03_modeling_evaluation.ipynb`
+I built Credit Insight as a learning and portfolio project to explore machine learning, model evaluation and application development. It is not a validated credit-scoring product or a system for making real lending decisions.
 
-To run the app locally, TODO (add commands once the backend and frontend are built).
+## Possible improvements
 
-## The app
+There are several directions in which I would like to take the project further:
 
-TODO: add screenshots and a short description of the inputs and outputs.
-
-## Limitations and fairness
-
-- The model learns from historical decisions, so it can inherit the biases in them. In a real lending system, sensitive attributes such as gender would need careful review, or removal, and the results should be checked across groups.
-- It uses application data only. I did not use the extra credit-history tables from the competition.
-- A prediction is a risk estimate, not a final decision. A real lender would combine it with human review.
-- TODO: add anything I discover during the project.
-
-## What I would do next
-
-- Add credit-history features from the other Home Credit tables
-- Try gradient boosting models such as XGBoost or LightGBM
-- Tune the decision threshold based on the real cost of each type of error
+- Explore additional Home Credit datasets, particularly the credit-history tables.
+- Improve the model's ability to identify positive cases without producing too many false positives.
+- Evaluate model performance across relevant applicant groups.
+- Add model interpretability so users can better understand which features influence individual predictions.
+- Explore a more flexible applicant input workflow instead of relying only on predefined demonstration profiles.
+- Deploy the frontend and API so the application can be accessed without running it locally.
 
 ## Acknowledgements
 
-Thanks to my tutor and the Tech4Youth programme at the Roar Hub, UNN, and to Home Credit for releasing the dataset on Kaggle.
+Thanks to my tutor and the **Tech4Youth Advanced ICT Skills Training Programme** at Roar Hub, University of Nigeria, Nsukka, for the learning opportunity and support.
 
-## About me
+Thanks also to Home Credit for making the dataset available through Kaggle.
 
-**[Your Name]**: ML/AI trainee, Tech4Youth Advanced ICT Skills Training Programme
-GitHub: [your-username](https://github.com/your-username) | LinkedIn: TODO
+## Author
+
+**Oluebube Benedicta Ogbodo**
+
+GitHub: [Ogbodo-Oluebube](https://github.com/Ogbodo-Oluebube)
