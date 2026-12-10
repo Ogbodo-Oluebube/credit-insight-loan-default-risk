@@ -8,9 +8,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+ROOT_DIR = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT_DIR / "models"
-BACKEND_DIR = ROOT_DIR / "backend"
+BACKEND_DIR = ROOT_DIR
 
 model = joblib.load(MODEL_DIR / "xgb_loan_default_pipeline.joblib")
 
