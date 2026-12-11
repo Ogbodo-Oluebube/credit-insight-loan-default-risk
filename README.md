@@ -163,8 +163,43 @@ The prediction endpoint accepts a profile identifier:
 }
 ```
 
-Interactive API documentation is available at `/docs` when the backend is running locally.
+The deployed backend is available at:
 
+https://credit-insight-loan-default-risk.vercel.app/
+
+Interactive API documentation:
+
+https://credit-insight-loan-default-risk.vercel.app/docs
+
+For local development, the API documentation is available at `http://127.0.0.1:8000/docs`.
+
+## Deployment
+
+### FastAPI backend
+
+The backend is deployed on Vercel:
+
+- **API:** https://credit-insight-loan-default-risk.vercel.app/
+- **API documentation:** https://credit-insight-loan-default-risk.vercel.app/docs
+
+### Streamlit frontend
+
+The frontend will be deployed separately using Streamlit Community Cloud.
+
+Deployment configuration:
+
+- **Repository:** `Ogbodo-Oluebube/credit-insight-loan-default-risk`
+- **Branch:** `main`
+- **Main file path:** `frontend/app.py`
+- **Dependencies:** `frontend/requirements.txt`
+
+In the Streamlit app's Advanced settings, configure the following secret:
+
+```toml
+API_URL = "https://credit-insight-loan-default-risk.vercel.app"
+```
+
+The frontend reads this value through Streamlit Secrets. The local `.env` file is not required on the hosted application.
 ## Running the project locally
 
 ### Requirements
@@ -318,7 +353,7 @@ There are several directions in which I would like to take the project further:
 - Evaluate model performance across relevant applicant groups.
 - Add model interpretability so users can better understand which features influence individual predictions.
 - Explore a more flexible applicant input workflow instead of relying only on predefined demonstration profiles.
-- Deploy the frontend and API so the application can be accessed without running it locally.
+- Improve the deployment and monitoring setup as the application develops.
 
 ## Acknowledgements
 

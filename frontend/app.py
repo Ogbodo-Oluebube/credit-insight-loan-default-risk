@@ -1,4 +1,4 @@
-
+﻿
 import os
 from pathlib import Path
 import pandas as pd
@@ -13,7 +13,14 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 API_URL = os.getenv(
     "API_URL",
     "http://127.0.0.1:8000"
-).rstrip("/")
+)
+
+try:
+    API_URL = st.secrets.get("API_URL", API_URL)
+except (FileNotFoundError, KeyError):
+    pass
+
+API_URL = API_URL.rstrip("/")
 
 
 st.set_page_config(
@@ -293,7 +300,58 @@ def request_prediction(profile_id):
         timeout=30
     )
     response.raise_for_status()
-    return response.json()
+
+    prediction = response.json()
+
+    required_fields = {
+        "profile_id",
+        "prediction",
+        "predicted_class",
+        "risk_category",
+        "default_probability",
+        "default_probability_percentage",
+        "decision_threshold"
+    }
+
+    if not isinstance(prediction, dict):
+        raise ValueError("Invalid prediction response.")
+
+    if not required_fields.issubset(prediction):
+        raise ValueError("Incomplete prediction response.")
+
+    if prediction["profile_id"] != profile_id:
+        raise ValueError("Prediction profile does not match.")
+
+    numeric_fields = (
+        "default_probability",
+        "default_probability_percentage",
+        "decision_threshold"
+    )
+
+    if any(
+        not isinstance(prediction[field], (int, float))
+        or isinstance(prediction[field], bool)
+        for field in numeric_fields
+    ):
+        raise ValueError("Invalid prediction values.")
+
+    if not (
+        0 <= prediction["default_probability"] <= 1
+        and 0 <= prediction["default_probability_percentage"] <= 100
+        and 0 <= prediction["decision_threshold"] <= 1
+    ):
+        raise ValueError("Prediction values are outside valid ranges.")
+
+    if type(prediction["predicted_class"]) is not int or prediction["predicted_class"] not in (0, 1):
+        raise ValueError("Invalid predicted class.")
+
+    if not all(
+        isinstance(prediction[field], str)
+        for field in ("prediction", "risk_category")
+    ):
+        raise ValueError("Invalid prediction labels.")
+
+    return prediction
 
 
 def show_section_intro(label, heading, description):
@@ -352,6 +410,106 @@ def show_empty_prediction():
         """,
         unsafe_allow_html=True
     )
+
+
+
+@st.fragment
+def render_prediction_section(profile_id):
+    with st.container(border=True):
+        show_section_intro(
+            "02 / PREDICTION",
+            "Run the assessment",
+            "Request a prediction using the selected applicant's complete "
+            "set of 120 model features."
+        )
+
+        st.write("")
+
+        if st.button(
+            "Assess selected applicant",
+            use_container_width=True,
+            key="assess_selected_applicant"
+        ):
+            # Remove any previous result before starting a new assessment.
+            st.session_state.pop("prediction", None)
+            st.session_state.pop("prediction_profile_id", None)
+
+            try:
+                with st.spinner("Assessing applicant..."):
+                    prediction = request_prediction(profile_id)
+
+                st.session_state["prediction"] = prediction
+                st.session_state["prediction_profile_id"] = profile_id
+
+            except (requests.RequestException, ValueError):
+                st.error(
+                    "The assessment could not be completed. "
+                    "Please check your connection and try again."
+                )
+
+        result = st.session_state.get("prediction")
+        result_profile_id = st.session_state.get(
+            "prediction_profile_id"
+        )
+
+        if result and result_profile_id == profile_id:
+            st.divider()
+
+            result_left, result_right = st.columns([1, 1.2])
+
+            with result_left:
+                st.markdown(
+                    '<div class="score-label">'
+                    'ESTIMATED DEFAULT PROBABILITY'
+                    '</div>',
+                    unsafe_allow_html=True
+                )
+
+                st.markdown(
+                    f'<div class="score-value">'
+                    f'{result["default_probability_percentage"]:.2f}%'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
+
+                risk_class = (
+                    "risk-higher"
+                    if result["predicted_class"] == 1
+                    else "risk-lower"
+                )
+
+                st.markdown(
+                    f'<span class="{risk_class}">'
+                    f'{result["risk_category"]}'
+                    f'</span>',
+                    unsafe_allow_html=True
+                )
+
+            with result_right:
+                st.markdown("**Model assessment**")
+                st.write(result["prediction"])
+
+                st.progress(
+                    min(max(result["default_probability"], 0.0), 1.0)
+                )
+
+                st.caption(
+                    f"Classification threshold: "
+                    f"{result['decision_threshold']:.0%}"
+                )
+
+                st.markdown(
+                    '<div class="note">'
+                    'Scores at or above the threshold are classified '
+                    'as potential payment difficulty. Scores below it '
+                    'are classified as lower predicted risk.'
+                    '</div>',
+                    unsafe_allow_html=True
+                )
+
+        else:
+            show_empty_prediction()
+
 
 
 # Page introduction
@@ -420,6 +578,19 @@ else:
             format_func=lambda profile_id: profile_names[profile_id],
             key="selected_profile_id"
         )
+
+
+        # Clear the previous assessment when the selected applicant changes.
+        previous_profile_id = st.session_state.get(
+            "assessment_selected_profile_id"
+        )
+
+        if previous_profile_id != selected_id:
+            st.session_state.pop("prediction", None)
+            st.session_state.pop("prediction_profile_id", None)
+
+            st.session_state["assessment_selected_profile_id"] = selected_id
+
 
         selected_profile = next(
             profile for profile in profiles
@@ -523,96 +694,8 @@ else:
 
     st.write("")
 
-    # Prediction for the currently selected profile.
-    with st.container(border=True):
-        show_section_intro(
-            "02 / PREDICTION",
-            "Run the assessment",
-            "Request a prediction using the selected applicant's complete "
-            "set of 120 model features."
-        )
-
-        st.write("")
-
-        if st.button(
-            "Assess selected applicant",
-            use_container_width=True
-        ):
-            try:
-                with st.spinner("Assessing applicant..."):
-                    prediction = request_prediction(selected_id)
-
-                st.session_state["prediction"] = prediction
-                st.session_state["prediction_profile_id"] = selected_id
-
-            except requests.RequestException:
-                st.error(
-                    "The assessment could not be completed. "
-                    "Check that the API server is running and try again."
-                )
-
-        result = st.session_state.get("prediction")
-        result_profile_id = st.session_state.get(
-            "prediction_profile_id"
-        )
-
-        if result and result_profile_id == selected_id:
-            st.divider()
-
-            result_left, result_right = st.columns([1, 1.2])
-
-            with result_left:
-                st.markdown(
-                    '<div class="score-label">'
-                    'ESTIMATED DEFAULT PROBABILITY'
-                    '</div>',
-                    unsafe_allow_html=True
-                )
-
-                st.markdown(
-                    f'<div class="score-value">'
-                    f'{result["default_probability_percentage"]:.2f}%'
-                    f'</div>',
-                    unsafe_allow_html=True
-                )
-
-                risk_class = (
-                    "risk-higher"
-                    if result["predicted_class"] == 1
-                    else "risk-lower"
-                )
-
-                st.markdown(
-                    f'<span class="{risk_class}">'
-                    f'{result["risk_category"]}'
-                    f'</span>',
-                    unsafe_allow_html=True
-                )
-
-            with result_right:
-                st.markdown("**Model assessment**")
-                st.write(result["prediction"])
-
-                st.progress(
-                    min(max(result["default_probability"], 0.0), 1.0)
-                )
-
-                st.caption(
-                    f"Classification threshold: "
-                    f"{result['decision_threshold']:.0%}"
-                )
-
-                st.markdown(
-                    '<div class="note">'
-                    'Scores at or above the threshold are classified '
-                    'as potential payment difficulty. Scores below it '
-                    'are classified as lower predicted risk.'
-                    '</div>',
-                    unsafe_allow_html=True
-                )
-
-        else:
-            show_empty_prediction()
+    # Isolated assessment section.
+    render_prediction_section(selected_id)
 
     st.write("")
 
