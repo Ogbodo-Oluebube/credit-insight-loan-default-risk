@@ -184,7 +184,9 @@ The backend is deployed on Vercel:
 
 ### Streamlit frontend
 
-The frontend will be deployed separately using Streamlit Community Cloud.
+The frontend is deployed on Streamlit Community Cloud.
+
+- **Live application:** [Open Credit Insight](https://credit-insight-loan-default-risk.streamlit.app/)
 
 Deployment configuration:
 
