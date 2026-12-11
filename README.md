@@ -4,7 +4,7 @@ Credit Insight is a machine learning project I built to explore how applicant in
 
 It combines an XGBoost classification model, a FastAPI backend and a Streamlit dashboard. Users can explore sample applicant profiles, review their financial information, generate predictions and compare the model's estimated risk across profiles.
 
-I developed this project as my capstone for the **Tech4Youth Advanced ICT Skills Training Programme (ML/AI Engineering Track)** at Roar Hub, University of Nigeria, Nsukka.
+I developed this project as my capstone for the **Tech4Youth Advanced ICT Skills Training Programme (AI/ML Track)** at Roar Hub, University of Nigeria, Nsukka.
 
 ## The problem
 
@@ -202,6 +202,7 @@ API_URL = "https://credit-insight-loan-default-risk.vercel.app"
 ```
 
 The frontend reads this value through Streamlit Secrets. The local `.env` file is not required on the hosted application.
+
 ## Running the project locally
 
 ### Requirements
@@ -212,7 +213,7 @@ The frontend reads this value through Streamlit Secrets. The local `.env` file i
 
 ### 1. Clone the repository
 
-After creating the GitHub repository, use its clone URL:
+Clone the repository:
 
 ```powershell
 git clone https://github.com/Ogbodo-Oluebube/credit-insight-loan-default-risk.git
@@ -256,7 +257,7 @@ The default configuration connects to the local backend:
 API_URL=http://127.0.0.1:8000
 ```
 
-The `.env` file is excluded from version control. When deploying, configure `API_URL` through the hosting provider's environment settings instead.
+The `.env` file is excluded from version control. On Streamlit Community Cloud, configure `API_URL` in the app's Secrets settings instead.
 
 ### 6. Start the backend
 
@@ -298,39 +299,38 @@ The saved model and metadata are included in the repository, so you do not need 
 
 ```text
 credit-insight-loan-default-risk/
-│
-├── backend/
-│   ├── api/
-│   │   └── index.py
-│   ├── sample_profiles.json
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── app.py
-│   └── requirements.txt
-│
-├── models/
-│   ├── model_metadata.json
-│   └── xgb_loan_default_pipeline.joblib
-│
-├── notebooks/
-│   ├── loan_EDA.ipynb
-│   ├── loan_preprocessing_features.ipynb
-│   ├── loan_baseline_model.ipynb
-│   ├── model_training.ipynb
-│   ├── random_forest_model.ipynb
-│   └── final_model_evaluation.ipynb
-│
-├── data/
-│   └── raw/
-│       └── application_train.csv
-│
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+|
+|-- backend/
+|   |-- api/
+|   |   `-- index.py
+|   |-- models/
+|   |   |-- model_metadata.json
+|   |   `-- xgb_loan_default_pipeline.joblib
+|   |-- sample_profiles.json
+|   |-- requirements.txt
+|   `-- vercel.json
+|
+|-- frontend/
+|   |-- app.py
+|   `-- requirements.txt
+|
+|-- notebooks/
+|   |-- loan_EDA.ipynb
+|   |-- loan_preprocessing_features.ipynb
+|   |-- loan_baseline_model.ipynb
+|   |-- model_training.ipynb
+|   |-- random_forest_model.ipynb
+|   `-- final_model_evaluation.ipynb
+|
+|-- data/
+|   `-- raw/
+|       `-- application_train.csv  (download locally; not tracked)
+|
+|-- .env.example
+|-- .gitignore
+|-- requirements.txt
+`-- README.md
 ```
-
 The raw dataset and virtual environment are excluded from version control. The trained model, model metadata and demonstration profiles are included so the application can run without repeating the training process.
 
 ## Limitations and responsible use
